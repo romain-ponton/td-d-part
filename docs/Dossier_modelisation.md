@@ -1,17 +1,18 @@
 # Dossier de modélisation — VéloCité
 
-Version 2 du 6 novembre 2026, après lecture de `Consignes/Sujet_VeloCite.docx`.
-Sujet : VéloCité. Binôme : David Sun et Romain Ponton. Lien de partage du code : à renseigner.
+Version 3 du 6 novembre 2026, alignée sur le nouveau `Consignes/Modele_Dossier_de_modelisation.docx`.
+Sujet : VéloCité. Binôme : David Sun et Romain Ponton. Code : https://github.com/romain-ponton/td-d-part.
 
 Source métier : le dossier client VéloCité, sections 1 à 12. Les règles V1 à
 V18 priment sur les entretiens. Les attendus du jour 1 sont en partie 2 :
 sections 1, 2, 8 et 9 remplies, au moins 15 termes, 6 hypothèses, 3 value
 objects, une entité et 3 règles vérifiées dont une limite numérique.
 
-Cette version réalise ces attendus techniques et documentaires ; le lien de partage
-du dossier reste à renseigner. Les sections 3 à 7
-sont des propositions pour les J2/J3. Elles ne prétendent pas rendre compte
-d'ateliers qui n'ont pas eu lieu. Les systèmes externes sont simulés par des valeurs.
+Les ajouts du nouveau modèle sont intégrés : grille de décision C1–C6,
+contextes et acteurs au J2, ACL codée, domain service, policy et copie exacte
+des vérifications SC1 à SC3. Les propositions J2/J3 restent à confronter aux
+ateliers ; aucune photo réelle de mur d'Event Storming n'a été fournie.
+Les contrats externes sont simulés : aucun fournisseur n'est appelé.
 
 ## 1. Le domaine — J1
 
@@ -42,7 +43,7 @@ Priorités : ne jamais proposer un mauvais vélo ; rendre les tarifs et règles
 les plateformes externes, la comptabilité complète et la gestion du personnel
 ne sont pas développés.
 
-## 2. Le glossaire — J1, regroupement proposé pour J3
+## 2. Le glossaire — J1, regroupement par contexte au J2
 
 Les termes métier proviennent des entretiens, règles et précisions du dossier
 client. Les identifiants et paramètres typés explicitent leur représentation Java.
@@ -55,6 +56,8 @@ client. Les identifiants et paramètres typés explicitent leur représentation 
 | Location | Abonné | Usager disposant d'un abonnement mensuel ou annuel | Emma | tout usager | V1, V9 |
 | Location | Réservation | Droit temporaire d'un usager sur un vélo pendant dix minutes | Vélo Gare avant départ | location, blocage de compte | V6 |
 | Location | Réservation expirée | Réservation non suivie d'un déverrouillage dans son délai | Non-retrait après dix minutes | annulation pour panne | V7 ; précisions |
+| Location | Réservation annulée pour panne / ReservationAnnuleePourPanne | Fait distinguant une annulation imputable au service d'une expiration imputable au non-retrait | Vélo réservé devenu hors service après deux minutes | réservation expirée | H1 |
+| Location | Annulation après panne / AnnulationReservationApresPanne | Policy qui annule la réservation en cours du vélo mis hors service, sans changer son vélo de référence | R1 annulée, aucun report sur V2 | report automatique | H1 |
 | Disponibilité | Vélo / `Velo`, `VeloId` | Vélo identifié par son numéro de cadre, qui reste le même lors d'un échange de batterie | Cadre 4417 | batterie, boîtier | Précisions Vélo |
 | Disponibilité | Batterie / `BatterieId` | Batterie amovible ayant son propre numéro | BAT-4417 déplacée sur 5120 | numéro de cadre | Précisions Vélo ; H3 |
 | Disponibilité | Niveau de batterie / `PourcentageBatterie` | Charge issue de la dernière télémétrie, en pourcentage | 20 % | autonomie estimée | V4 |
@@ -82,8 +85,12 @@ client. Les identifiants et paramètres typés explicitent leur représentation 
 | Paiement | Gratuité station pleine | Quinze minutes offertes au plus une fois par location | Emma à Hôtel de Ville | arrêt du compteur | V10 |
 | Paiement | Crédit de fermeture | Quinze minutes distinctes du droit station pleine | Halles fermée | utilisation du droit V10 | V16 |
 | Paiement | Compte bloqué / `estBloquePourImpaye()` | Compte ne pouvant plus louer ou réserver jusqu'au règlement | Débit refusé par PaySûr | vélo hors service | V17 |
+| Location | Vélos louables pour un usager / `VelosLouablesPour` | Calcul des identifiants proposés en croisant les droits de l'usager et l'état des vélos | Aucun vélo proposé à Malik bloqué | réservation implicite | V2–V5, V17 ; domain service |
+| Paiement | Débit refusé / `DebitRefuse` | Événement qui identifie l'usager, la course et le montant du débit échoué | Refus de débit de 2,50 euros | caution expirée | V17 |
+| Paiement | Blocage après débit refusé / `BlocageApresDebitRefuse` | Policy qui transmet le refus au bon agrégat Usager | Malik bloqué après sa course | décision dans l'adaptateur | V17 |
+| Intégrations | Traduction de caution PaySûr / `TraductionCautionPaySur` | ACL qui transforme les codes et centimes du partenaire en Caution et Montant | AUTHORIZED → caution autorisée | code partenaire dans le cœur | V2 ; nouveau modèle, section 5 |
 
-Entités : Usager, Vélo et Location (identités stables malgré leurs évolutions).
+Entités : Usager, Vélo, Location et Réservation (identités stables malgré leurs évolutions).
 La batterie a également une identité métier ; ce prototype n'en code que la
 référence `BatterieId`, sans son cycle complet de maintenance.
 Value objects : identifiants, Position, PourcentageBatterie, Montant, Caution,
@@ -99,6 +106,36 @@ Tarif et Telemetrie. Ils comparent leurs valeurs et valident leur construction.
 | Offre et tarification | Supporting | Tarifs municipaux annuels et formules évolutives, priorité 2. |
 | Télémétrie et commande connectée | Supporting | Traduit les échanges Voltrak au profit du cœur sans développer la plateforme. |
 | Paiement et notifications | Generic | Contrats externes imposés, à intégrer et traduire. |
+
+### Grille de décision demandée par le nouveau modèle
+
+C1 : complexité des règles ; C2 : valeur stratégique ; C3 : durée de vie ;
+C4 : volatilité des règles ; C5 : connaissance du métier ; C6 : intégrations.
+Chaque note va de 0 à 2. Un total de 0 à 4 conduit à faire simple, de 5 à 8
+à un modèle léger, de 9 à 12 au DDD complet. Une note de 0 en C5 interdit le
+DDD complet, même si le total atteint 9.
+
+| Contexte | C1 | C2 | C3 | C4 | C5 | C6 | Total | Décision |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Location | 2 | 2 | 2 | 2 | 1 | 2 | 11 | DDD complet pour protéger le cycle et les droits |
+| Disponibilité | 2 | 2 | 2 | 1 | 1 | 2 | 10 | DDD complet pour la fiabilité du vélo proposé |
+| Exploitation | 2 | 2 | 2 | 1 | 1 | 1 | 9 | DDD complet ciblé sur la redistribution et les invariants terrain |
+| Offre et facturation | 1 | 1 | 2 | 2 | 1 | 1 | 8 | Modèle léger, calculs métier typés et tarifs paramétrés |
+| Intégrations | 0 | 0 | 2 | 1 | 1 | 2 | 6 | Modèle léger, adaptateurs et traductions explicites |
+
+Justification des notes : C3 vaut 2 partout, puisque le contrat dure sept ans.
+C5 vaut 1 : le dossier est détaillé, mais les hypothèses et l'absence d'atelier
+avec les experts limitent notre connaissance. C1/C2 sont élevés pour les
+invariants de location, la disponibilité et la redistribution. Les tarifs
+municipaux et futures offres justifient C4 élevé dans Offre ; leur calcul
+arithmétique reste plus simple que le cycle des locations. Intégrations n'a
+pas de décision métier propre (C1/C2 = 0), mais plusieurs partenaires imposés
+(C6 = 2). Les décisions indiquent l'investissement de conception recommandé,
+sans prétendre que toute cette infrastructure existe dans le prototype.
+
+### Positionnement complémentaire des sous-domaines
+
+Le Core Domain Chart ci-dessous complète la grille ; il ne remplace pas ses six critères.
 
 | Sous-domaine | Complexité /5 et justification | Différenciation /5 et justification |
 | --- | --- | --- |
@@ -120,9 +157,33 @@ quadrantChart
     Intégrations: [0.6, 0.2]
 ```
 
-## 4. Les bounded contexts — proposition J3
+## 4. Les bounded contexts — proposition J2
 
-Le code du jour 1 reste dans `fr.td.domaine`, comme demandé.
+Les objets métier restent dans `fr.td.domaine` ; la traduction technique est
+isolée dans `fr.td.integration`.
+
+### Le mur d'Event Storming
+
+La photo du mur final n'a pas été fournie. Le schéma suivant est une
+reconstitution à partir du dossier et de SC3, pas une photo d'un atelier.
+La photo réelle pourra être ajoutée ici, et les phases intermédiaires en annexe.
+
+![Reconstitution du flux de Malik et de la policy de blocage](figures/event-storming.png)
+
+### Contextes, responsabilités, langage et acteurs
+
+| Contexte | Ce qu'il fait et ce qu'il ne fait pas | Son langage (3 à 5 termes) | Ses acteurs |
+| --- | --- | --- | --- |
+| Location | Protège les droits et le cycle d'utilisation ; ne décide ni du protocole Voltrak ni des paiements | Usager, location, réservation, restitution, expiration | Usager, service client |
+| Disponibilité | Décide si un vélo est louable ; ne choisit pas les tournées ni le prix | Vélo, borne, batterie, télémétrie, cadenas | Superviseur, usager |
+| Exploitation | Organise atelier et redistribution ; ne facture pas les courses | Intervention, technicien, contrôle, secteur, redistribution | Superviseur, technicien, chauffeur |
+| Offre et facturation | Paramètre les formules et calcule les courses ; ne débite pas directement les cartes | Formule, tarif, course facturée, gratuité, impayé | Responsable de l'offre, finance, service client |
+| Intégrations | Traduit les contrats externes ; ne fixe ni quotas ni prix métier | Réponse, autorisation, relevé, code d'erreur, notification | Systèmes Voltrak, PaySûr et NotiFlash ; exploitation pour les incidents |
+
+Les frontières suivent les changements de langage (notamment « disponible »
+et « course »), les acteurs, les cycles de vie et les décisions protégées.
+
+### Contrats des contextes
 
 | Canvas | Location | Disponibilité | Exploitation | Offre et facturation | Intégrations |
 | --- | --- | --- | --- | --- | --- |
@@ -174,6 +235,18 @@ Les interfaces mobile/web (C1), la protection des données (C3), l'équipe et le
 calendrier (C4) sont des contraintes du futur produit ; le livrable actuel est
 le modèle Java du TD, sans connexion partenaire ni stockage de géolocalisation.
 
+### L'ACL codée
+
+| Système externe | Ce qu'il envoie (ses mots) | Ce que le cœur reçoit (nos mots) | Où se fait la traduction |
+| --- | --- | --- | --- |
+| PaySûr | ReponseCautionPaySur : code AUTHORIZED ou EXPIRED_CARD, montantCentimes = 15000, expiration | Caution(Montant(15000), expiration, autorisee), avec les invariants V2 | fr.td.integration.TraductionCautionPaySur.traduire() |
+
+Un code inconnu lève `IllegalArgumentException` ; il n'est jamais transformé
+en autorisation. Un montant différent de 150 euros est également refusé.
+Les codes du partenaire restent dans l'adaptateur : les agrégats ne voient
+que Caution et Montant. ACL1 à ACL4 vérifient les réponses positives,
+négatives, inconnues et incohérentes ; SC3 utilise réellement cette ACL.
+
 ## 6. Le modèle du cœur — code J1 et proposition J3
 
 ### Canvas Usager
@@ -187,6 +260,17 @@ le modèle Java du TD, sans connexion partenaire ni stockage de géolocalisation
 | Résultats métier | Location commencée, Location terminée, Compte bloqué, Impayés régularisés |
 | Références | Location connaît VeloId, sans conserver d'objet Vélo ; commandes coordonnées avec le vélo passé en paramètre |
 | Cycle de vie | Autorisé → bloqué pour impayé → régularisé ; aucune location → location en cours → aucune location |
+
+Usager est l'agrégat principal pour le quota V3 et les droits du compte.
+
+### Les autres agrégats
+
+| Agrégat (racine) | Invariants protégés |
+| --- | --- |
+| Vélo, codé | V4 : charge ; V5 : fraîcheur ; V8 : borne et cadenas ; V11 : hors-service ; V13 : contrôle atelier |
+| Réservation, cycle partiellement codé | Délai de dix minutes et H1 : annulation pour panne distincte d'une expiration ; exclusivité V6 et comptabilisation/sanction V7 encore à intégrer |
+| Planning de technicien, à concevoir | V14 : au plus dix interventions par jour, regroupées par secteur |
+| Redistribution, à concevoir | V15 : créneau nocturne et interdiction de louer les vélos transportés |
 
 ### Canvas Vélo
 
@@ -247,6 +331,15 @@ classDiagram
         Instant fin
         montant(Tarif)
     }
+    class Reservation {
+        ReservationId id
+        UsagerId usagerId
+        VeloId veloId
+        Instant expiration
+        EtatReservation etat
+        constaterExpiration()
+        compteCommeExpiration()
+    }
     Usager "1" *-- "0..1" Location : en cours
     Usager --> Caution
     Usager --> Formule
@@ -258,19 +351,53 @@ classDiagram
     Telemetrie --> Position
     Telemetrie --> PourcentageBatterie
     Telemetrie --> BorneId
+    Reservation --> UsagerId : référence
+    Reservation --> VeloId : référence
+    Reservation --> ReservationId
 ```
 
 | Événement proposé | Policy « Quand…, alors… » | État dans le prototype |
 | --- | --- | --- |
 | Anomalie détectée | Quand Voltrak signale une anomalie, alors mettre le vélo hors service et demander une intervention | Hors service codé ; affectation d'intervention à venir |
-| Vélo mis hors service après réservation | Quand le vélo réservé tombe en panne, alors annuler la réservation sans pénalité | H1 : décision de modèle, réservation non codée |
+| Vélo mis hors service après réservation | Quand le vélo réservé tombe en panne, alors annuler la réservation sans pénalité | H1 codée dans Reservation et AnnulationReservationApresPanne ; événement d'annulation produit pour notification simulée |
 | Location terminée | Quand une location se termine, alors calculer la course et demander son débit | Calcul codé ; PaySûr simulé |
 | Débit refusé | Quand le débit échoue, alors bloquer le compte jusqu'à régularisation | Blocage des locations codé ; réservation à venir |
 | Station fermée | Quand la fermeture est reçue pour un usager en location, alors ajouter quinze minutes et le prévenir | Crédit codé ; notification simulée |
 | Contrôle atelier confirmé | Quand le contrôle est concluant, alors lever le hors-service ; attendre une télémétrie après un échange de batterie | V13/H3 codés |
 
-Les événements sont des résultats métier nommés au passé ; le TD J1 ne
-contient pas de bus d'événements ni de policies asynchrones.
+La policy **codée** est `BlocageApresDebitRefuse.quand(DebitRefuse, Usager)`.
+Elle contrôle l'identifiant destinataire puis appelle
+`Usager.enregistrerResultatDebit(false)`. L'agrégat conserve la règle V17 ;
+la policy relie un événement à une commande. SC3 passe par cette policy ;
+POL1 à POL3 couvrent le blocage, le mauvais destinataire et la répétition du
+refus avant régularisation. Le déclenchement reste synchrone et explicite,
+sans bus d'événements ni garantie de déduplication après régularisation.
+
+La policy `AnnulationReservationApresPanne.quand()` couvre aussi H1 : elle
+reçoit le vélo hors service et la réservation correspondante. La réservation
+encore en cours devient ANNULEE_POUR_PANNE, reste rattachée au même VeloId
+et produit `ReservationAnnuleePourPanne` pour l'usager concerné. Réexécuter
+la policy ne produit pas une deuxième annulation. L'application doit appeler
+cette policy lorsqu'elle constate le hors-service ; il n'y a pas de bus automatique.
+
+Les quatre vérifications H1 couvrent l'anomalie Voltrak, les deux signalements,
+le mauvais vélo et la panne après l'échéance. Une réservation ordinaire expire
+à dix minutes exactement ; une annulation pour panne antérieure à l'échéance
+reste exclue de `compteCommeExpiration()`, même après ce délai. La qualification
+de l'expiration est codée ; le compteur glissant et la sanction complète V7
+ne le sont pas encore. La commande de réservation n'est pas encore raccordée
+à l'exclusivité du vélo ni au déverrouillage V6.
+
+### Le domain service codé
+
+| Le calcul (son nom) | Ce qu'il reçoit | Pourquoi il n'appartient à aucun objet |
+| --- | --- | --- |
+| VelosLouablesPour.calculer() | Un Usager, une collection de Velo candidats, un Instant ; renvoie une liste immuable de VeloId | Usager possède les droits V2/V3/V17, chaque Vélo possède son état physique V4/V5/V11 ; aucun agrégat ne possède les droits et tous les vélos candidats |
+
+Le calcul croise `Usager.peutLouerA()` et `Velo.estLouable()`, sans mutation
+ni réservation. Il ne déplace pas les invariants : `louer()` les revérifie
+avant le départ. DS1 à DS3 testent les vélos invalides, le compte bloqué,
+la caution expirée et le quota déjà consommé. SC1 utilise ce calcul.
 
 ### Traçabilité de toutes les règles
 
@@ -281,8 +408,8 @@ contient pas de bus d'événements ni de policies asynchrones.
 | V3 | Usager et Vélo | Quota par usager, exclusivité du vélo, borne et déverrouillage confirmé |
 | V4 | Vélo / Telemetrie | Seuil inclus de 20 % sur le dernier relevé |
 | V5 | Vélo / Telemetrie | Cinq minutes incluses ; au-delà, refus |
-| V6 | Réservation / Usager / Vélo, à ajouter | Règle orpheline dans le code ; modèle d'expiration à concevoir |
-| V7 | Usager et historique d'expirations, à ajouter | Règle orpheline dans le code |
+| V6 | Réservation / Usager / Vélo | Délai de dix minutes et cycle d'annulation codés ; exclusivité et déverrouillage réservataire encore à intégrer |
+| V7 | Réservation puis Usager / historique, à ajouter | Distinction expiration/annulation codée pour H1 ; compteur sur sept jours et sanction non codés |
 | V8 | Usager / Vélo / Location | Fin uniquement après verrouillage confirmé à une borne |
 | V9 | Location / Tarif / Formule | Prix de course et avantages abonnés |
 | V10 | Location | Une seule gratuité par location ; état de station fourni comme valeur |
@@ -295,11 +422,18 @@ contient pas de bus d'événements ni de policies asynchrones.
 | V17 | Usager | Blocage des locations et régularisation codés ; réservation non implémentée |
 | V18 | Location / Caution / Usager et policy temporelle, à ajouter | Règle orpheline dans le code |
 
-Le prototype n'expose aucune réservation ni commande de redistribution.
+Le prototype expose le cycle de réservation utile à H1 ; il ne raccorde pas
+encore la réservation à la location et n'expose pas de commande de redistribution.
 Il ne constitue pas une application métier couvrant les dix-huit règles ;
 il dépasse le minimum de trois règles vérifiées demandé au jour 1.
 
-## 7. Les scénarios — exécutés dans Verifications
+## 7. Les scénarios — code exact de SC1, SC2 et SC3
+
+Chaque vérification ci-dessous est copiée telle quelle depuis
+`src/main/java/fr/td/Verifications.java`. Les constantes et méthodes de
+préparation (`DEBUT`, `velo()`, `retour()`, `usager()`) sont définies dans ce
+même fichier. Les tableaux détaillent les étapes ; les blocs Java sont la
+preuve exécutable demandée par le nouveau modèle.
 
 ### SC1 — Cas nominal : le trajet d'Emma
 
@@ -313,6 +447,19 @@ Les Instant utilisent UTC : 8 h 15 à Tours correspond ici à 7 h 15 UTC.
 | 2 | Emma, station pleine confirmée | Signaler station pleine | Location / Location | V10 | Quinze minutes ajoutées |
 | 3 | Voltrak simulé | Restituer avec relevé verrouillé à Halles | Usager + Vélo | V8 | Location terminée, vélo libéré |
 | 4 | Calcul métier | Calculer le montant | Location / Offre | V9, V10, H5 | 32 minutes, 45 gratuites : 0 euro |
+
+```java
+        verifier("SC1", "Emma : Gare 8 h 15, station pleine 8 h 38, Halles 8 h 47", () -> {
+            Usager emma = usager("Emma", Formule.ABONNEMENT_MENSUEL);
+            Velo velo = velo("V1", 80);
+            attendu(List.of(velo.id()), new VelosLouablesPour().calculer(emma, List.of(velo), DEBUT));
+            emma.louer(LOCATION, velo, DEBUT, true);
+            emma.signalerStationPleine(new StationId("HOTEL-DE-VILLE"), true);
+            Location terminee = emma.restituer(velo, retour(velo, DEBUT.plusSeconds(32 * 60)));
+            attendu(new Montant(0), terminee.montant(TARIF));
+            attendu(true, velo.estLouable(DEBUT.plusSeconds(32 * 60)));
+        });
+```
 
 Résultat : passe, vérification SC1. L'hypothèse H5 explicite le cumul des gratuités.
 
@@ -329,10 +476,27 @@ Le 10 novembre 2026, un usager signale le cadre 4417 à 9 h et un autre
 | 4 | Mehdi | Confirmer le contrôle atelier | Vélo / Exploitation | V13 | Hors-service levé |
 | 5 | Voltrak simulé | Actualiser avec relevé récent | Vélo / Disponibilité | V4, V5 | Vélo de nouveau louable |
 
+```java
+        verifier("SC2", "vélo 4417 : deux usagers le signalent puis contrôle atelier", () -> {
+            Instant mardi = Instant.parse("2026-11-10T08:00:00Z");
+            Velo velo = new Velo(new VeloId("4417"), new BatterieId("BAT-4417"),
+                    releve("4417", mardi, 80, true, BORNE_GARE, false));
+            velo.signaler(new UsagerId("U1"), mardi);
+            velo.signaler(new UsagerId("U2"), mardi.plus(Duration.ofHours(8)));
+            attendu(EtatVelo.HORS_SERVICE, velo.etat());
+            refuseAvec(LocationRefusee.class, () -> usager("U3", Formule.A_LA_COURSE)
+                    .louer(LOCATION, velo, mardi.plus(Duration.ofHours(8)), true));
+            velo.controlerAAtelier(new TechnicienId("Mehdi"), true);
+            Instant lendemain = mardi.plus(Duration.ofDays(1));
+            velo.actualiserTelemetrie(releve("4417", lendemain, 90, true, BORNE_GARE, false));
+            attendu(true, velo.estLouable(lendemain));
+        });
+```
+
 Résultat : passe, SC2 utilise le 10 novembre à 9 h et 17 h, puis le lendemain
 à 9 h à Tours ; l'affectation de la mission V14 n'est pas simulée.
 
-### SC3 — Plusieurs contextes : la caution de Malik
+### SC3 — Cas passant par la policy : la caution de Malik
 
 Le 6 novembre 2026, Malik part à 8 h 15 avec une caution valide. Le renouvellement
 échoue pendant sa course. Il restitue à 8 h 25. Le débit de 2,50 euros
@@ -343,10 +507,29 @@ Le 6 novembre 2026, Malik part à 8 h 15 avec une caution valide. Le renouvellem
 | 1 | Malik / Voltrak simulé | Louer | Usager + Vélo | V2 à V5 | Location commencée |
 | 2 | PaySûr simulé | Actualiser la caution refusée | Usager / Paiement | H4 | Location maintenue |
 | 3 | Voltrak simulé | Restituer | Usager + Vélo | V8, H4 | Location terminée normalement |
-| 4 | Calcul puis PaySûr simulé | Calculer et enregistrer un débit refusé | Location puis Usager | V9, V17 | 2,50 euros, compte bloqué |
+| 4 | Calcul puis PaySûr simulé | Calculer et produire DebitRefuse, puis BlocageApresDebitRefuse.quand() | Location puis Usager | V9, V17 | 2,50 euros, compte bloqué par la policy |
 | 5 | PaySûr simulé | Régulariser et renouveler la caution | Usager | V2, V17 | Compte autorisé, nouveau départ possible |
 
-Résultat : passe, SC3. Les refus de nouveau départ avant régularisation
+```java
+        verifier("SC3", "Malik : renouvellement refusé, restitution, débit échoué puis régularisation", () -> {
+            Usager malik = usager("Malik", Formule.A_LA_COURSE);
+            TraductionCautionPaySur acl = new TraductionCautionPaySur();
+            Velo velo = velo("V1", 80);
+            malik.louer(LOCATION, velo, DEBUT, true);
+            malik.actualiserCaution(acl.traduire(new ReponseCautionPaySur("EXPIRED_CARD", 15000, DEBUT)));
+            Instant fin = DEBUT.plusSeconds(600);
+            Location course = malik.restituer(velo, retour(velo, fin));
+            attendu(new Montant(250), course.montant(TARIF));
+            DebitRefuse evenement = new DebitRefuse(malik.id(), course.id(), course.montant(TARIF));
+            new BlocageApresDebitRefuse().quand(evenement, malik);
+            attendu(true, malik.estBloquePourImpaye());
+            malik.regulariserImpayes(true);
+            malik.actualiserCaution(acl.traduire(new ReponseCautionPaySur("AUTHORIZED", 15000, fin.plusSeconds(86400))));
+            malik.louer(new LocationId("L2"), velo, fin, true);
+        });
+```
+
+Résultat : passe, SC3 utilise l'ACL et la policy codées. Les refus de nouveau départ avant régularisation
 et avec caution expirée sont également couverts séparément par V17 et H4.
 
 ## 8. L'évolution du modèle — J1, puis J2/J3
@@ -362,7 +545,7 @@ ne peut pas être protégée par un Vélo seul. Le premier modèle n'avait ni
 Usager, ni date de télémétrie, ni borne, ni confirmation de cadenas. Une
 batterie simplement portée comme pourcentage ignorait aussi son identité amovible.
 
-Règles orphelines actuelles : V6/V7 (réservations), V14 (planning et secteur),
+Règles non couvertes actuellement : exclusivité/déverrouillage V6, compteur/sanction V7, V14 (planning et secteur),
 V15 (redistribution), V18 (perte après 24 h). V11 reste partielle pour
 l'affectation d'intervention et V17 pour les réservations. Ces règles sont
 rattachées à des concepts proposés en section 6, sans fausse implémentation.
@@ -382,6 +565,17 @@ Ces constats décrivent la révision réelle de cette version, pas des ateliers 
 Les constats à ajouter après les ateliers J2/J3 porteront sur les transactions
 entre agrégats, le placement des réservations et les frontières de contexte.
 
+### 8.3 Les trois constats attendus dans le nouveau modèle
+
+Les deux premiers constats préparent le bilan J2 ; le troisième constate une
+modification réelle du code. Ils ne sont pas présentés comme des ateliers déjà réalisés.
+
+| Étape | Dans la v1… Après… on a… parce que… |
+| --- | --- |
+| J2 — constat de conception 1 | Dans la v1, « disponible » avait un seul sens. Après lecture des entretiens, on a distingué disponibilité atelier et louabilité de supervision, parce que le langage et les décisions changent selon le bounded context. |
+| J2 — constat de conception 2 | Dans la v1, la seule location était rattachée à Vélo. Après confrontation à V3, on a ajouté l'agrégat Usager, parce que la racine qui protège un invariant doit disposer des informations nécessaires au quota. |
+| J3 — effet du code | Le paiement était simulé directement par un booléen. Après ajout de l'ACL et de SC3, on a isolé les codes PaySûr et déclenché BlocageApresDebitRefuse à partir d'un événement, parce que l'ACL protège le langage métier et que la policy coordonne sans porter l'invariant V17. |
+
 ## 9. Hypothèses et questions ouvertes
 
 Les quatre premiers points répondent exactement à la section 12 du dossier.
@@ -390,7 +584,7 @@ sur le nombre de réservations simultanées. H7 à H9 explicitent d'autres limit
 
 | N° | Question / hypothèse retenue | Parce que… | Impact et vérification |
 | --- | --- | --- | --- |
-| H1 | Vélo réservé puis hors service : annuler sans report automatique et sans compter une expiration V7 ; prévenir l'usager | La panne relève du service, pas d'une absence de retrait ; choisir un autre vélo à sa place pourrait lui imposer une autre station | Policy de réservation proposée ; V6/V7 restent orphelines dans le code |
+| H1 | Vélo réservé puis hors service : annuler sans report automatique et sans compter une expiration V7 ; prévenir l'usager | La panne relève du service, pas d'une absence de retrait ; choisir un autre vélo à sa place pourrait lui imposer une autre station | Reservation, AnnulationReservationApresPanne et événement ReservationAnnuleePourPanne ; quatre vérifications H1 ; exclusivité V6, compteur V7 et envoi NotiFlash restent à intégrer |
 | H2 | Panne non retrouvée : conserver le prix V12 des minutes, sans déverrouillage ni pénalité ; ne pas ajouter ce signalement V12 au seuil V11 | La panne a déjà déclenché le hors-service immédiat et un contrôle ; revenir sur le prix sans preuve pénaliserait l'usager | Location terminée pour panne, test H2 ; pas de procédure de contestation codée |
 | H3 | Après échange de batterie, retenir un niveau inconnu pour chacun des vélos jusqu'à un relevé strictement postérieur à l'échange | Le niveau d'avant échange appartient à l'ancienne batterie ; la priorité 1 interdit un vélo potentiellement vide | BatterieId, date de changement et estLouable ; test H3 sur les deux vélos |
 | H4 | Une caution expirant en route n'interrompt pas la location et n'empêche pas sa restitution ; un nouveau départ exige une caution valide | Bloquer la restitution aggraverait le risque et contredirait le cycle physique de V8 | Usager contrôle la caution au départ uniquement ; H4 et SC3 |
@@ -405,7 +599,7 @@ Questions ouvertes pour la suite :
 - Comment versionner les tarifs annuels et figer celui applicable à une course ?
 - Comment notifier et affecter une intervention de manière fiable après un hors-service ?
 - Quel mécanisme transactionnel réservera Usager et Vélo en cas de déverrouillages simultanés ?
-- Quel modèle de réservation portera V6/V7 et annulera selon H1 ?
+- Comment raccorder Reservation à l'exclusivité et au déverrouillage V6, puis au compteur et à la sanction V7 ?
 - Comment déclencher V18, traiter l'échec d'encaissement et retrouver le vélo ?
 - Comment appliquer l'âge minimum de 16 ans à l'inscription et gérer les périodes d'abonnement ?
 - Quels mécanismes appliqueront l'anonymisation à 30 jours et le rapport trimestriel ?
@@ -423,8 +617,22 @@ de la section 12 ont tous une hypothèse choisie ci-dessus.
 | Au moins 6 hypothèses, dont les quatre obligatoires | H1 à H9, origine, justification, impact et couverture indiqués |
 | Premier diagramme avec entités, value objects et règles orphelines | V1 préservée et diagramme courant en section 6 |
 | Au moins 3 records validants | Identifiants, Position, PourcentageBatterie, Montant, Caution, Tarif, Telemetrie |
-| Au moins une entité, égalité par identifiant | Usager, Vélo et Location |
+| Au moins une entité, égalité par identifiant | Usager, Vélo, Location et Réservation |
 | Au moins 3 règles dont une limite numérique | V2, V3, V4, V5, V8, V9, V10, V12, V13 ; V11, V16 et V17 avec intégrations partielles détaillées |
-| Une vérification par règle codée, acceptation et refus | 42 vérifications déterministes dans Verifications.java |
+| Une vérification par règle codée, acceptation et refus | 56 vérifications déterministes dans Verifications.java, dont quatre pour H1 |
 | Outil de vérification fourni intact | Verificateur.java restauré ; propagation d'échec gérée par Verifications |
-| Code et dossier accessibles au binôme | David Sun et Romain Ponton ; fichiers locaux prêts, lien de partage à renseigner |
+| Code et dossier accessibles au binôme | David Sun et Romain Ponton ; dépôt https://github.com/romain-ponton/td-d-part |
+
+### Compléments du nouveau modèle
+
+| Attendu complémentaire | Livraison / statut |
+| --- | --- |
+| Glossaire par contexte au J2 | Section 2 |
+| Six notes, total et décision par contexte | Section 3, grille C1–C6 |
+| Mur d'Event Storming | Reconstitution en section 4 ; photo réelle d'atelier non fournie |
+| Responsabilité, langage et acteurs des contextes | Section 4 |
+| ACL codée et code externe inconnu | Section 5, TraductionCautionPaySur, ACL1–ACL4 |
+| Agrégat principal et invariants des autres | Section 6 |
+| Domain service et policy codés | VelosLouablesPour et BlocageApresDebitRefuse, DS1–DS3 et POL1–POL3 |
+| SC1, SC2, SC3 copiés du code ; SC3 passe par la policy | Section 7 |
+| Deux constats de conception et un constat sur l'effet du code | Section 8.3, sans inventer d'atelier |

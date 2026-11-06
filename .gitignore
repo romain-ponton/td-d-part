@@ -2,3 +2,5 @@ target/
 .idea/
 *.iml
 out/
+__pycache__/
+~$*.docx

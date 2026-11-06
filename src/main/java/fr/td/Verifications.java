@@ -1,9 +1,12 @@
 package fr.td;
 
 import fr.td.domaine.*;
+import fr.td.integration.ReponseCautionPaySur;
+import fr.td.integration.TraductionCautionPaySur;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import static fr.td.Verificateur.*;
 
@@ -25,6 +28,7 @@ public class Verifications {
         tarification();
         maintenance();
         hypotheses();
+        integrationEtCoordination();
         scenarios();
         bilan();
         if (echecs != 0) {
@@ -39,6 +43,7 @@ public class Verifications {
                 refuseAvec(IllegalArgumentException.class, () -> new UsagerId(valeur));
                 refuseAvec(IllegalArgumentException.class, () -> new VeloId(valeur));
                 refuseAvec(IllegalArgumentException.class, () -> new LocationId(valeur));
+                refuseAvec(IllegalArgumentException.class, () -> new ReservationId(valeur));
                 refuseAvec(IllegalArgumentException.class, () -> new BatterieId(valeur));
                 refuseAvec(IllegalArgumentException.class, () -> new BorneId(valeur));
                 refuseAvec(IllegalArgumentException.class, () -> new StationId(valeur));
@@ -326,6 +331,60 @@ public class Verifications {
 
     private static void hypotheses() {
         titre("Hypothèses justifiées, section 9");
+        verifier("H1", "une anomalie annule la réservation sans report ni expiration pénalisante", () -> {
+            Velo velo = velo("V1", 80);
+            Velo autreVelo = velo("V2", 80);
+            UsagerId usager = new UsagerId("Emma");
+            Reservation reservation = new Reservation(new ReservationId("R1"), usager, velo.id(), DEBUT);
+            Instant panne = DEBUT.plusSeconds(120);
+            velo.actualiserTelemetrie(releve("V1", panne, 80, true, BORNE_GARE, true));
+            AnnulationReservationApresPanne policy = new AnnulationReservationApresPanne();
+            ReservationAnnuleePourPanne annulation = policy.quand(velo, reservation, panne).orElseThrow();
+            attendu(EtatReservation.ANNULEE_POUR_PANNE, reservation.etat());
+            attendu(new ReservationId("R1"), annulation.reservationId());
+            attendu(usager, annulation.usagerId());
+            attendu(velo.id(), annulation.veloId());
+            attendu(velo.id(), reservation.veloId());
+            attendu(true, autreVelo.estLouable(panne));
+            attendu(true, policy.quand(velo, reservation, panne).isEmpty());
+            reservation.constaterExpiration(DEBUT.plusSeconds(660));
+            attendu(false, reservation.compteCommeExpiration());
+            Reservation temoin = new Reservation(new ReservationId("R2"), usager, autreVelo.id(), DEBUT);
+            temoin.constaterExpiration(DEBUT.plusSeconds(660));
+            attendu(true, temoin.compteCommeExpiration());
+            attendu(1L, List.of(reservation, temoin).stream().filter(Reservation::compteCommeExpiration).count());
+        });
+        verifier("H1", "un vélo disponible ne déclenche pas d'annulation et un autre vélo ne peut pas la provoquer", () -> {
+            Velo velo = velo("V1", 80);
+            Reservation reservation = new Reservation(new ReservationId("R1"), new UsagerId("U1"), velo.id(), DEBUT);
+            AnnulationReservationApresPanne policy = new AnnulationReservationApresPanne();
+            attendu(true, policy.quand(velo, reservation, DEBUT.plusSeconds(120)).isEmpty());
+            Velo autre = velo("V2", 80);
+            autre.mettreHorsService();
+            refuseAvec(IllegalArgumentException.class, () -> policy.quand(autre, reservation, DEBUT.plusSeconds(120)));
+            attendu(EtatReservation.EN_COURS, reservation.etat());
+        });
+        verifier("H1", "une panne survenue après l'expiration ne transforme pas le non-retrait en annulation", () -> {
+            Velo velo = velo("V1", 80);
+            Reservation reservation = new Reservation(new ReservationId("R1"), new UsagerId("U1"), velo.id(), DEBUT);
+            attendu(DEBUT.plusSeconds(600), reservation.expiration());
+            reservation.constaterExpiration(DEBUT.plusSeconds(599));
+            attendu(EtatReservation.EN_COURS, reservation.etat());
+            reservation.constaterExpiration(DEBUT.plusSeconds(600));
+            velo.mettreHorsService();
+            attendu(true, new AnnulationReservationApresPanne().quand(velo, reservation, DEBUT.plusSeconds(660)).isEmpty());
+            attendu(EtatReservation.EXPIREE, reservation.etat());
+            attendu(true, reservation.compteCommeExpiration());
+        });
+        verifier("H1", "deux usagers qui signalent le vélo entraînent aussi l'annulation sans pénalité", () -> {
+            Velo velo = velo("V1", 80);
+            Reservation reservation = new Reservation(new ReservationId("R1"), new UsagerId("Emma"), velo.id(), DEBUT);
+            velo.signaler(new UsagerId("U1"), DEBUT.plusSeconds(60));
+            velo.signaler(new UsagerId("U2"), DEBUT.plusSeconds(120));
+            attendu(true, new AnnulationReservationApresPanne().quand(velo, reservation, DEBUT.plusSeconds(120)).isPresent());
+            attendu(EtatReservation.ANNULEE_POUR_PANNE, reservation.etat());
+            attendu(false, reservation.compteCommeExpiration());
+        });
         verifier("H2", "une panne non retrouvée ne rétablit pas le déverrouillage facturé", () -> {
             Usager usager = usager("U1", Formule.A_LA_COURSE);
             Velo velo = velo("V1", 80);
@@ -418,11 +477,91 @@ public class Verifications {
         });
     }
 
+    private static void integrationEtCoordination() {
+        titre("ACL, domain service et policy du nouveau modèle de dossier");
+        verifier("ACL1", "AUTHORIZED devient une caution métier valide de 150 euros", () -> {
+            Caution caution = new TraductionCautionPaySur().traduire(
+                    new ReponseCautionPaySur("AUTHORIZED", 15000, DEBUT.plusSeconds(3600)));
+            attendu(new Montant(15000), caution.montant());
+            attendu(true, caution.estValideA(DEBUT));
+        });
+        verifier("ACL2", "EXPIRED_CARD devient une caution refusée qui empêche le départ", () -> {
+            Caution caution = new TraductionCautionPaySur().traduire(
+                    new ReponseCautionPaySur("EXPIRED_CARD", 15000, DEBUT.plusSeconds(3600)));
+            Usager usager = new Usager(new UsagerId("U1"), Formule.A_LA_COURSE, caution);
+            Velo velo = velo("V1", 80);
+            refuseAvec(LocationRefusee.class, () -> usager.louer(LOCATION, velo, DEBUT, true));
+            attendu(true, velo.locationEnCours().isEmpty());
+        });
+        verifier("ACL3", "un code PaySûr inconnu n'accorde aucune autorisation", () -> {
+            refuseAvec(IllegalArgumentException.class, () -> new TraductionCautionPaySur().traduire(
+                    new ReponseCautionPaySur("UNKNOWN", 15000, DEBUT.plusSeconds(3600))));
+        });
+        verifier("ACL4", "un montant externe différent de 150 euros est refusé", () -> {
+            refuseAvec(IllegalArgumentException.class, () -> new TraductionCautionPaySur().traduire(
+                    new ReponseCautionPaySur("AUTHORIZED", 14999, DEBUT.plusSeconds(3600))));
+        });
+        verifier("DS1", "la sélection croise les droits et l'état physique sans modifier les vélos", () -> {
+            Usager usager = usager("U1", Formule.A_LA_COURSE);
+            Velo disponible = velo("V1", 80);
+            Velo vide = velo("V2", 19);
+            Velo panne = velo("V3", 80);
+            panne.mettreHorsService();
+            Velo ancien = new Velo(new VeloId("V4"), new BatterieId("BAT4"),
+                    releve("V4", DEBUT.minusSeconds(301), 80, true, BORNE_GARE, false));
+            attendu(List.of(disponible.id()), new VelosLouablesPour().calculer(
+                    usager, List.of(disponible, vide, panne, ancien, disponible), DEBUT));
+            attendu(true, disponible.locationEnCours().isEmpty());
+            attendu(true, usager.locationEnCours().isEmpty());
+        });
+        verifier("DS2", "un usager bloqué ou sans caution valide ne reçoit aucun vélo", () -> {
+            Usager usager = usager("U1", Formule.A_LA_COURSE);
+            List<Velo> candidats = List.of(velo("V1", 80));
+            usager.enregistrerResultatDebit(false);
+            attendu(List.of(), new VelosLouablesPour().calculer(usager, candidats, DEBUT));
+            usager.regulariserImpayes(true);
+            usager.actualiserCaution(new Caution(new Montant(15000), DEBUT, true));
+            attendu(List.of(), new VelosLouablesPour().calculer(usager, candidats, DEBUT));
+        });
+        verifier("DS3", "le quota de l'usager exclut aussi un second vélo encore disponible", () -> {
+            Usager usager = usager("U1", Formule.A_LA_COURSE);
+            Velo premier = velo("V1", 80);
+            Velo second = velo("V2", 80);
+            usager.louer(LOCATION, premier, DEBUT, true);
+            attendu(List.of(), new VelosLouablesPour().calculer(usager, List.of(second), DEBUT));
+            attendu(true, second.estLouable(DEBUT));
+        });
+        verifier("POL1", "la policy bloque les nouveaux départs après un débit refusé", () -> {
+            Usager usager = usager("U1", Formule.A_LA_COURSE);
+            new BlocageApresDebitRefuse().quand(new DebitRefuse(usager.id(), LOCATION, new Montant(250)), usager);
+            attendu(true, usager.estBloquePourImpaye());
+            refuseAvec(LocationRefusee.class, () -> usager.louer(LOCATION, velo("V1", 80), DEBUT, true));
+        });
+        verifier("POL2", "un événement destiné à un autre usager ne bloque pas le compte", () -> {
+            Usager usager = usager("U1", Formule.A_LA_COURSE);
+            refuseAvec(IllegalArgumentException.class, () -> new BlocageApresDebitRefuse().quand(
+                    new DebitRefuse(new UsagerId("U2"), LOCATION, new Montant(250)), usager));
+            attendu(false, usager.estBloquePourImpaye());
+        });
+        verifier("POL3", "recevoir deux fois le même refus conserve le blocage jusqu'au règlement", () -> {
+            Usager usager = usager("U1", Formule.A_LA_COURSE);
+            DebitRefuse evenement = new DebitRefuse(usager.id(), LOCATION, new Montant(250));
+            BlocageApresDebitRefuse policy = new BlocageApresDebitRefuse();
+            policy.quand(evenement, usager);
+            policy.quand(evenement, usager);
+            refuseAvec(LocationRefusee.class, () -> usager.regulariserImpayes(false));
+            attendu(true, usager.estBloquePourImpaye());
+            usager.regulariserImpayes(true);
+            attendu(false, usager.estBloquePourImpaye());
+        });
+    }
+
     private static void scenarios() {
         titre("Situations vécues du dossier client");
         verifier("SC1", "Emma : Gare 8 h 15, station pleine 8 h 38, Halles 8 h 47", () -> {
             Usager emma = usager("Emma", Formule.ABONNEMENT_MENSUEL);
             Velo velo = velo("V1", 80);
+            attendu(List.of(velo.id()), new VelosLouablesPour().calculer(emma, List.of(velo), DEBUT));
             emma.louer(LOCATION, velo, DEBUT, true);
             emma.signalerStationPleine(new StationId("HOTEL-DE-VILLE"), true);
             Location terminee = emma.restituer(velo, retour(velo, DEBUT.plusSeconds(32 * 60)));
@@ -445,16 +584,18 @@ public class Verifications {
         });
         verifier("SC3", "Malik : renouvellement refusé, restitution, débit échoué puis régularisation", () -> {
             Usager malik = usager("Malik", Formule.A_LA_COURSE);
+            TraductionCautionPaySur acl = new TraductionCautionPaySur();
             Velo velo = velo("V1", 80);
             malik.louer(LOCATION, velo, DEBUT, true);
-            malik.actualiserCaution(new Caution(new Montant(15000), DEBUT, false));
+            malik.actualiserCaution(acl.traduire(new ReponseCautionPaySur("EXPIRED_CARD", 15000, DEBUT)));
             Instant fin = DEBUT.plusSeconds(600);
             Location course = malik.restituer(velo, retour(velo, fin));
             attendu(new Montant(250), course.montant(TARIF));
-            malik.enregistrerResultatDebit(false);
+            DebitRefuse evenement = new DebitRefuse(malik.id(), course.id(), course.montant(TARIF));
+            new BlocageApresDebitRefuse().quand(evenement, malik);
             attendu(true, malik.estBloquePourImpaye());
             malik.regulariserImpayes(true);
-            malik.actualiserCaution(new Caution(new Montant(15000), fin.plusSeconds(86400), true));
+            malik.actualiserCaution(acl.traduire(new ReponseCautionPaySur("AUTHORIZED", 15000, fin.plusSeconds(86400))));
             malik.louer(new LocationId("L2"), velo, fin, true);
         });
     }

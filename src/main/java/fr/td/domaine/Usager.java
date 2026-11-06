@@ -90,6 +90,11 @@ public final class Usager {
     public Formule formule() { return formule; }
     public Caution caution() { return caution; }
     public boolean estBloquePourImpaye() { return bloquePourImpaye; }
+    /** Droits de départ V2/V3/V17 ; le vélo décide séparément de sa disponibilité. */
+    public boolean peutLouerA(Instant instant) {
+        Objects.requireNonNull(instant, "La date est obligatoire.");
+        return !bloquePourImpaye && locationEnCours == null && caution.estValideA(instant);
+    }
     public Optional<Location> locationEnCours() { return Optional.ofNullable(locationEnCours); }
 
     @Override
