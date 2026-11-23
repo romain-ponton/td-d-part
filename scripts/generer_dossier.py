@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'target/dossier-modelisation'
 IMAGES = ROOT / 'docs/figures'
 SOURCE = ROOT / 'Consignes/Modele_Dossier_de_modelisation.docx'
-FINAL = ROOT / 'Consignes/Modele_Dossier_de_modelisation (1).docx'
-DEST = OUT / 'Dossier_VeloCite_David_Sun_Romain_Ponton.docx'
+FINAL = ROOT / 'Consignes/Modele_Dossier_de_modelisation_PONTON_SUN.docx'
+DEST = OUT / 'Dossier_VeloCite_Equipe.docx'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--appliquer', action='store_true', help='Remplacer le dossier rempli dans Consignes après génération.')
 parser.add_argument('--sortie', type=Path, help='Écrire la version de contrôle à cet emplacement.')
@@ -281,10 +281,10 @@ def picture(name, description):
 
 
 body.append(paragraph('Dossier de modélisation', 'DossierTitle'))
-body.append(paragraph('VéloCité — David Sun et Romain Ponton', 'DossierSubtitle'))
+body.append(paragraph('VéloCité — Romain Ponton, Raphaël et David Sun', 'DossierSubtitle'))
 body.append(table([
     ['Sujet', 'VéloCité — service de vélos électriques en libre-service de Tours'],
-    ['Binôme', 'David Sun et Romain Ponton'],
+    ['Équipe', 'Romain Ponton, Raphaël et David Sun'],
     ['Lien du code', 'https://github.com/romain-ponton/td-d-part'],
     ['Version', '6 novembre 2026 — modèle J1 et propositions J2/J3'],
 ], [2300, 7338], header=False))
@@ -371,7 +371,7 @@ header = E.Element(tag('w:hdr'))
 header.append(paragraph('VéloCité — Dossier de modélisation', 'DossierSmall'))
 package['word/header1.xml'] = xml(header)
 footer = E.Element(tag('w:ftr'))
-p = paragraph('David Sun · Romain Ponton     |     Page ', 'DossierSmall', center=True)
+p = paragraph('Romain Ponton · Raphaël · David Sun     |     Page ', 'DossierSmall', center=True)
 field = child(p, 'w:fldSimple', **{'w:instr': 'PAGE'})
 run(field, '1', size=18)
 footer.append(p)
@@ -381,9 +381,9 @@ core = E.fromstring(package['docProps/core.xml'])
 DC = 'http://purl.org/dc/elements/1.1/'
 CP = 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties'
 for uri, local, value in [(DC, 'title', 'Dossier de modélisation — VéloCité'),
-                           (DC, 'creator', 'David Sun ; Romain Ponton'),
+                           (DC, 'creator', 'Romain Ponton ; Raphaël ; David Sun'),
                            (DC, 'subject', 'Modélisation DDD du service VéloCité'),
-                           (CP, 'lastModifiedBy', 'David Sun ; Romain Ponton')]:
+                           (CP, 'lastModifiedBy', 'Romain Ponton ; Raphaël ; David Sun')]:
     node = core.find('{' + uri + '}' + local)
     if node is None:
         node = E.SubElement(core, '{' + uri + '}' + local)
@@ -399,13 +399,13 @@ with zipfile.ZipFile(DEST) as archive:
         if name.endswith('.xml') or name.endswith('.rels'):
             E.fromstring(archive.read(name))
 text = '\n'.join(t.text or '' for t in doc.findall('.//w:t', NS))
-assert 'David Sun et Romain Ponton' in text
+assert 'Romain Ponton, Raphaël et David Sun' in text
 for phrase in ('À vous', 'Exemple : MédiaTech', 'Insérez ici', 'Prénom Nom', 'Ce qui est attendu'):
     assert phrase not in text, phrase
 assert image_index == 6
 (OUT / 'verification_structure.json').write_text(json.dumps({
     'fichier': str(DEST), 'sections': 9, 'images': image_index,
-    'tableaux': len(doc.findall('.//w:tbl', NS)), 'auteurs': ['David Sun', 'Romain Ponton'],
+    'tableaux': len(doc.findall('.//w:tbl', NS)), 'auteurs': ['Romain Ponton', 'Raphaël', 'David Sun'],
     'contenu_caracteres': len(text)}, ensure_ascii=False, indent=2), encoding='utf-8')
 print('Document rempli et valide : 9 sections,', image_index, 'figures,', len(doc.findall('.//w:tbl', NS)), 'tableaux.')
 print(DEST.name)

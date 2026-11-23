@@ -1,6 +1,6 @@
 # VéloCité — Modèle du domaine
 
-Projet de David Sun et Romain Ponton, fondé sur le dossier client VéloCité et
+Projet de Romain Ponton, Raphaël et David Sun, fondé sur le dossier client VéloCité et
 le nouveau modèle de dossier de modélisation.
 
 **Java 17 minimum, sans dépendance Java externe.** Le programme
@@ -8,7 +8,8 @@ le nouveau modèle de dossier de modélisation.
 
 ## Démarrage rapide sous Windows
 
-Ouvrir un terminal PowerShell dans le dossier qui contient `pom.xml` :
+Ouvrir un terminal PowerShell dans le dossier qui contient `pom.xml`. Par exemple,
+après avoir adapté le chemin à votre installation :
 
 ```powershell
 Set-Location -LiteralPath 'C:\Dev\Domain Driven Design\td-depart'
@@ -117,7 +118,7 @@ Ouvrir ce dossier, sélectionner un JDK 17 ou supérieur, puis lancer
 | --- | --- |
 | [Sujet VéloCité](Consignes/Sujet_VeloCite.docx) | Dossier client et règles V1 à V18 |
 | [Nouveau modèle](Consignes/Modele_Dossier_de_modelisation.docx) | Consignes actualisées pour les neuf sections |
-| [Dossier Word rempli](Consignes/Modele_Dossier_de_modelisation%20(1).docx) | Dossier de David Sun et Romain Ponton, à partir du modèle actualisé |
+| [Dossier Word rempli](Consignes/Modele_Dossier_de_modelisation_PONTON_SUN.docx) | Dossier de Romain, Raphaël et David, avec la répartition des sections |
 | [Dossier Markdown](docs/Dossier_modelisation.md) | Texte éditable, grille, contextes, ACL, domain service, policy et code exact de SC1 à SC3 |
 | [Modèle v1](docs/modele-v1.md) | Instantané historique conservé |
 | [Figures](docs/figures) | Schémas intégrés au Word, dont une reconstitution explicitement signalée du flux d'Event Storming |
@@ -133,7 +134,7 @@ python .\scripts\generer_dossier.py
 ```
 
 Le résultat est écrit dans
-`target/dossier-modelisation/Dossier_VeloCite_David_Sun_Romain_Ponton.docx`.
+`target/dossier-modelisation/Dossier_VeloCite_Equipe.docx`.
 Pour choisir un autre fichier de contrôle :
 
 ```powershell

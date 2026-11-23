@@ -1,7 +1,7 @@
 # Dossier de modélisation — VéloCité
 
 Version 3 du 6 novembre 2026, alignée sur le nouveau `Consignes/Modele_Dossier_de_modelisation.docx`.
-Sujet : VéloCité. Binôme : David Sun et Romain Ponton. Code : https://github.com/romain-ponton/td-d-part.
+Sujet : VéloCité. Équipe : Romain Ponton, Raphaël et David Sun. Code : https://github.com/romain-ponton/td-d-part.
 
 Source métier : le dossier client VéloCité, sections 1 à 12. Les règles V1 à
 V18 priment sur les entretiens. Les attendus du jour 1 sont en partie 2 :
@@ -15,6 +15,17 @@ ateliers ; aucune photo réelle de mur d'Event Storming n'a été fournie.
 Les contrats externes sont simulés : aucun fournisseur n'est appelé.
 
 ## 1. Le domaine — J1
+
+### Répartition des neuf sections
+
+Répartition de travail et de présentation : trois sections par personne. Chaque
+membre peut relire l'ensemble du dossier et reprendre le code partagé.
+
+| Membre | Sections |
+| --- | --- |
+| Romain Ponton | 1. Domaine ; 2. Glossaire ; 3. Sous-domaines |
+| Raphaël | 4. Bounded contexts ; 5. Context map ; 6. Modèle du cœur |
+| David Sun | 7. Scénarios ; 8. Évolution du modèle ; 9. Hypothèses et questions ouvertes |
 
 VéloCité exploite pour Tours 600 vélos électriques, 80 stations et 1 200 bornes.
 Ses 14 000 usagers, dont 5 000 abonnés, réalisent environ 3 000 locations par jour.
@@ -608,6 +619,32 @@ Questions ouvertes pour la suite :
 Ces questions délimitent le travail ultérieur ; les cas explicitement flous
 de la section 12 ont tous une hypothèse choisie ci-dessus.
 
+### Traçabilité des règles du dossier client
+
+La colonne « état » décrit le prototype et ses vérifications, pas un système
+complet en production. Les confirmations externes sont simulées.
+
+| Règle | Objet et vérification | État et limites |
+| --- | --- | --- |
+| V1 | Formule, V1 | Trois formules codées ; validité et paiement des abonnements non gérés. |
+| V2 | Caution, Usager, V2 et ACL1–ACL4 | Caution de 150 euros contrôlée au départ ; pré-autorisation réelle non intégrée. |
+| V3 | Usager, Vélo, V3 | Quota et départ confirmés en mémoire ; concurrence et persistance non gérées. |
+| V4 | Vélo, V4 | Seuil de 20 % sur la dernière télémétrie connue ; H3 couvre l'échange de batterie. |
+| V5 | Vélo, V5 | Télémétrie âgée d'au plus cinq minutes ; H6 couvre les messages anciens. |
+| V6 | Réservation, H1 | Délai et annulation codés ; exclusivité et déverrouillage par le réservataire non raccordés. |
+| V7 | Réservation, H1 | Expiration distinguée d'une annulation ; compteur sur sept jours et sanction non codés. |
+| V8 | Usager, Vélo, V8 | Verrouillage à une borne confirmé par télémétrie simulée. |
+| V9 | Location, Tarif, V9 | Calcul de la course et avantages abonnés codés ; tarif fourni au calcul. |
+| V10 | Location, V10 | Quinze minutes une fois par location ; état de station pleine fourni par l'appelant. |
+| V11 | Vélo, V11 | Anomalie et deux signalements distincts codés ; mission de technicien non affectée. |
+| V12 | Usager, Vélo, Location, V12 et H2 | Fin sur place, mise hors service et calcul du montant codés. |
+| V13 | Vélo, V13 | Contrôle concluant par un technicien requis ; intervention d'atelier simulée. |
+| V14 | Planning proposé en section 6 | Quota et regroupement par secteur non codés. |
+| V15 | Redistribution proposée en section 6 | Créneau, objectifs et exclusion des vélos transportés non codés. |
+| V16 | Location, V16 et H7 | Crédit distinct codé ; notification et ciblage des usagers simulés. |
+| V17 | Usager, BlocageApresDebitRefuse, V17 et POL1–POL3 | Blocage des locations codé ; réservation et paiement réels non intégrés. |
+| V18 | Perte proposée en section 6 | Déclaration après 24 heures, encaissement et blocage non codés. |
+
 ### Vérification des attendus J1
 
 | Attendu | Livrable |
@@ -621,7 +658,7 @@ de la section 12 ont tous une hypothèse choisie ci-dessus.
 | Au moins 3 règles dont une limite numérique | V2, V3, V4, V5, V8, V9, V10, V12, V13 ; V11, V16 et V17 avec intégrations partielles détaillées |
 | Une vérification par règle codée, acceptation et refus | 56 vérifications déterministes dans Verifications.java, dont quatre pour H1 |
 | Outil de vérification fourni intact | Verificateur.java restauré ; propagation d'échec gérée par Verifications |
-| Code et dossier accessibles au binôme | David Sun et Romain Ponton ; dépôt https://github.com/romain-ponton/td-d-part |
+| Code et dossier à partager avec toute l'équipe | Romain Ponton, Raphaël et David Sun ; dépôt https://github.com/romain-ponton/td-d-part (accès de chacun à vérifier) |
 
 ### Compléments du nouveau modèle
 
