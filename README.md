@@ -1,226 +1,87 @@
-# VéloCité — Modèle du domaine
+# VéloCité
 
-Projet de Romain Ponton, Raphaël Portailler et David Sun, fondé sur le dossier client VéloCité et
-le nouveau modèle de dossier de modélisation.
+VéloCité modélise un service de location de vélos électriques en libre-service à Tours. Ce projet de **Domain-Driven Design (DDD)** traduit les règles du dossier client en modèle Java et les vérifie avec des scénarios exécutables.
 
-**Java 17 minimum, sans dépendance Java externe.** Le programme
-`fr.td.Verifications` exécute les règles et les scénarios : **68 vérifications**.
+Projet réalisé par Romain Ponton, Raphaël Portailler et David Sun.
 
-## Démarrage rapide sous Windows
+## Démarrer sous Windows
 
-Ouvrir un terminal PowerShell dans le dossier qui contient `pom.xml`. Par exemple,
-après avoir adapté le chemin à votre installation :
-
-```powershell
-Set-Location -LiteralPath 'C:\Dev\Domain Driven Design\td-depart'
-```
-
-Avec `JAVA_HOME` configuré ou `javac` dans le `PATH`, compiler et lancer tous
-les contrôles en une commande :
+Installez un **JDK 17 ou supérieur**. Le script utilise `JAVA_HOME` ou le `javac` disponible dans le `PATH`. Depuis la racine du dépôt, ouvrez PowerShell et lancez la commande suivante.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\verifier.ps1
 ```
 
-Si Java n'est pas dans le `PATH`, préciser le dossier du JDK. Exemple avec le
-JDK présent sur la machine utilisée pour vérifier ce projet :
+Le script compile en Java 17 dans `target/classes`, règle l’encodage de la console et exécute les contrôles. Le résultat attendu est **`68 / 68 vérifications réussies`**. La compilation et les contrôles utilisent uniquement le JDK.
+
+Pour indiquer l’emplacement du JDK, ajoutez `-JdkPath 'C:\chemin\vers\le-jdk'` à la commande en adaptant le chemin à votre installation.
+
+### Lancer les contrôles depuis un IDE ou avec Maven
+
+Dans IntelliJ ou VS Code, sélectionnez un JDK 17 ou supérieur et lancez la méthode `main` de la classe de vérification. [Verifications.java](src/main/java/fr/td/Verifications.java)
+
+Avec Maven, lancez `mvn compile`, puis exécutez la classe ci-dessous pour démarrer les contrôles. Cette commande Java sert aussi à relancer les contrôles après une compilation avec le script PowerShell.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\verifier.ps1 -JdkPath 'C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot'
-```
-
-Adapter ce chemin à l'installation locale. Le script compile avec
-`javac --release 17`, écrit dans `target/classes`, puis lance les vérifications.
-Il renvoie un échec si la compilation ou un contrôle échoue. Le paramètre
-`Bypass` s'applique au seul processus PowerShell lancé.
-
-## Configurer et vérifier les outils
-
-Un **JDK** complet est nécessaire : il fournit `java`, `javac` et `jar`.
-Pour configurer le terminal courant avec le JDK local :
-
-```powershell
-$env:JAVA_HOME = 'C:\Program Files\Eclipse Adoptium\jdk-25.0.5.8-hotspot'
-$env:Path = (Join-Path $env:JAVA_HOME 'bin') + ';' + $env:Path
-java -version
-javac -version
-jar --version
-```
-
-Ces variables ne modifient pas la configuration permanente de Windows.
-Maven est facultatif. Python 3 n'est nécessaire que pour régénérer le dossier Word.
-
-## Compiler uniquement, sans Maven
-
-Les commandes suivantes supposent que `javac` et `java` sont disponibles dans
-le `PATH` et que le terminal est à la racine du projet :
-
-```powershell
-New-Item -ItemType Directory -Force -Path .\target\classes | Out-Null
-$sources = @(Get-ChildItem -Recurse -File -LiteralPath .\src\main\java -Filter '*.java' | ForEach-Object { $_.FullName })
-javac --release 17 -encoding UTF-8 -d .\target\classes @sources
-if ($LASTEXITCODE -ne 0) { throw 'Compilation échouée.' }
-```
-
-## Exécuter les vérifications déjà compilées
-
-```powershell
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8' -cp .\target\classes fr.td.Verifications
-if ($LASTEXITCODE -ne 0) { throw 'Vérifications échouées.' }
 ```
 
-Résultat attendu : `68 / 68 vérifications réussies`.
-Les dates sont fixes ; les contrôles ne dépendent pas du jour d'exécution.
+### Créer un JAR exécutable
 
-Les vérifications sont un programme Java, pas des tests JUnit : `mvn test`
-seul ne lance pas `Verifications.main()`.
-
-## Créer et lancer un JAR exécutable
-
-Après compilation, avec `jar` et `java` dans le `PATH` :
+Après compilation, avec `jar` et `java` dans le `PATH`, créez puis lancez le JAR.
 
 ```powershell
 jar --create --file .\target\velocite.jar --main-class fr.td.Verifications -C .\target\classes .
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8' -jar .\target\velocite.jar
 ```
 
-## Utiliser Maven, si installé
+## Comprendre le projet
 
-Vérifier sa présence puis compiler et exécuter le programme :
+Le modèle couvre le départ en location, la restitution, les crédits de temps, la tarification, les pannes, le passage à l’atelier et le blocage après un débit refusé.
 
-```powershell
-mvn -version
-mvn compile
-java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8' -cp .\target\classes fr.td.Verifications
-```
+| Contexte | Responsabilités | Code |
+| --- | --- | --- |
+| **Location** | Vérifier les droits de l’usager et la disponibilité du vélo, gérer la location et le cycle de la réservation. | [location](src/main/java/fr/td/location/) |
+| **Offre et facturation** | Calculer le prix à partir de `LocationTerminee` et du tarif, suivre le débit dans `CourseFacturee` et déclencher le blocage du compte en cas de refus. | [facturation](src/main/java/fr/td/facturation/) |
+| **Exploitation** | Suivre l’entrée et la sortie d’un vélo à l’atelier avec son propre modèle de disponibilité. | [exploitation](src/main/java/fr/td/exploitation/) |
+| **Intégrations** | Traduire les réponses simulées de PaySûr en objets du domaine à travers une couche anticorruption (ACL). | [integration](src/main/java/fr/td/integration/) |
 
-Pour reconstruire le JAR Maven depuis zéro :
+Les vérifications rejouent notamment trois situations du dossier client.
 
-```powershell
-mvn clean package
-java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8' -cp .\target\td-ddd-1.0.jar fr.td.Verifications
-```
+- **SC1 — Emma** restitue son vélo dans une autre station après avoir signalé une station pleine.
+- **SC2 — Vélo 4417** passe hors service après deux signalements et revient en circulation après un contrôle atelier.
+- **SC3 — Malik** rend son vélo malgré un renouvellement de caution refusé. Un refus de débit bloque ensuite son compte jusqu’à la régularisation.
 
-Maven peut télécharger ses plugins s'ils ne sont pas déjà en cache. Le script
-`verifier.ps1` et les commandes directes du JDK fonctionnent sans téléchargement.
-Les commandes Maven n'ont pas été exécutées dans l'environnement de validation,
-où Maven n'est pas installé.
+Les scénarios utilisent des réponses PaySûr et des relevés Voltrak simulés. L’exclusivité des réservations, le blocage des réservations en cas d’impayé, les sanctions pour expirations répétées, la gestion des interventions, la redistribution et la perte après 24 heures restent à intégrer. [Traçabilité des règles V1 à V18](docs/Dossier_modelisation.md#traçabilité-des-règles-du-dossier-client)
 
-## Ouvrir dans IntelliJ ou VS Code
+## Lire le dossier de modélisation
 
-Ouvrir ce dossier, sélectionner un JDK 17 ou supérieur, puis lancer
-[`Verifications.java`](src/main/java/fr/td/Verifications.java) avec
-`Run 'Verifications.main()'`. Le résultat est le même qu'avec le script PowerShell.
-
-## Documents et génération du dossier Word
-
-| Fichier | Contenu |
+| Contenu | Document |
 | --- | --- |
-| [Sujet VéloCité](Consignes/Sujet_VeloCite.docx) | Dossier client et règles V1 à V18 |
-| [Nouveau modèle](Consignes/Modele_Dossier_de_modelisation.docx) | Consignes actualisées pour les neuf sections |
-| [Dossier Word rempli](Consignes/Modele_Dossier_de_modelisation_PONTON_SUN_PORTAILLER.docx) | Dossier de Romain, Raphaël et David, avec la répartition des sections |
-| [Dossier Markdown](docs/Dossier_modelisation.md) | Texte éditable, grille, contextes, ACL, domain service, policy et code exact de SC1 à SC3 |
-| [Modèle v1](docs/modele-v1.md) | Instantané historique conservé |
-| [Figures](docs/figures) | Schémas intégrés au Word, dont une reconstitution explicitement signalée du flux d'Event Storming |
+| Livrable de l’équipe pour le jour 3 | [Dossier Word J3](Consignes/Modele_Dossier_de_modelisation_PONTON_SUN_PORTAILLER.docx) |
+| Glossaire, contextes, modèle, scénarios et hypothèses | [Dossier Markdown](docs/Dossier_modelisation.md) |
+| Règles métier et situations détaillées | [Sujet VéloCité](Consignes/Sujet_VeloCite.docx) |
+| Modèle vierge utilisé pour le livrable | [Modèle de dossier](Consignes/Modele_Dossier_de_modelisation.docx) |
+| Première version et schémas du dossier | [Modèle v1](docs/modele-v1.md) · [Figures](docs/figures/) |
 
-Pour générer une version Word de contrôle avec Python 3 et sa bibliothèque
-standard, sans installer de paquet :
+## Régénérer le dossier Word
 
-Fermer aussi les versions de contrôle déjà ouvertes dans Word avant de les régénérer.
+Avec **Python 3**, depuis la racine du dépôt, générez une version de contrôle dans `target/dossier-modelisation/Dossier_VeloCite_Equipe.docx`.
 
 ```powershell
-python --version
 python .\scripts\generer_dossier.py
 ```
 
-Le résultat est écrit dans
-`target/dossier-modelisation/Dossier_VeloCite_Equipe.docx`.
-Pour choisir un autre fichier de contrôle :
-
-```powershell
-python .\scripts\generer_dossier.py --sortie .\target\dossier-modelisation\Dossier_VeloCite_actualise.docx
-```
-
-Pour remplacer le dossier rempli dans `Consignes`, enregistrer et fermer ce
-document dans Word, puis lancer :
+Pour remplacer le Word livré dans `Consignes`, fermez-le d’abord dans Word, puis lancez la commande suivante. Le script sauvegarde la version précédente dans `target/dossier-modelisation/Dossier_rempli_avant_revision.docx`.
 
 ```powershell
 python .\scripts\generer_dossier.py --appliquer
 ```
 
-Le nouveau modèle vierge est conservé. Une sauvegarde du dossier remplacé est
-placée dans `target/dossier-modelisation/Dossier_rempli_avant_revision.docx`.
-La photo réelle du mur d'Event Storming reste à ajouter ; le schéma proposé
-est identifié comme une reconstitution.
-
-## Organisation et périmètre
-
-```text
-src/main/java/fr/td/
-  Verifications.java       Programme de vérification et scénarios SC1–SC3
-  Verificateur.java        Outil fourni, conservé intact
-  location/                Contexte core : Location (avec la disponibilité des vélos)
-    Usager.java            Agrégat principal : V2, V3, V10, V16, V17
-    Location.java          Entité interne immuable d'Usager
-    Velo.java              Vélo louable : V4, V5, V8, V11, V13, H3, H6
-    Reservation.java       Délai V6 et annulation pour panne H1
-    VelosLouablesPour.java Domain service de sélection des vélos
-    AnnulationReservationApresPanne.java  Policy H1
-    LocationCommencee.java, LocationTerminee.java, VeloMisHorsService.java…  Événements
-  facturation/             Contexte Offre et facturation
-    CalculDuPrixDeLaCourse.java  Domain service du prix (Tarifs en vigueur)
-    CourseFacturee.java    Agrégat : débit unique, impayé, régularisation
-    DebitRefuse.java       Événement produit par CourseFacturee
-    BlocageApresDebitRefuse.java  Policy V17 vers l'agrégat Usager
-  exploitation/            Contexte Exploitation : le Vélo vu par l'atelier (2e modèle)
-  integration/             ACL PaySûr : réponse simulée et traduction
-docs/                      Dossier Markdown, modèle initial et figures
-scripts/generer_dossier.py Génération du dossier Word
-scripts/generer_figures.ps1  Redessine context maps et modèle du cœur
-verifier.ps1               Compilation et vérifications sans Maven
-pom.xml                    Configuration Java 17 pour Maven et l'IDE
-```
-
-Les règles codées couvrent les conditions de départ, la restitution, les
-tarifs et gratuités, les pannes, le contrôle atelier et les impayés. Chaque
-commande acceptée renvoie un événement au passé (record) ; chaque invariant a
-une vérification d'acceptation et une de refus. L'ACL traduit `AUTHORIZED` et
-`EXPIRED_CARD` et refuse un code inconnu. Dans SC3, `CourseFacturee` produit
-`DebitRefuse` et la policy `BlocageApresDebitRefuse` envoie `bloquerPourImpaye()`
-à l'agrégat Usager. Deux domain services : `CalculDuPrixDeLaCourse` (prix) et
-`VelosLouablesPour` (vélos proposés).
-
-H1 est couverte par quatre vérifications : la policy
-`AnnulationReservationApresPanne`, déclenchée par `VeloMisHorsService`, distingue annulation pour panne et
-expiration ordinaire. L'annulation produit un événement pour prévenir l'usager,
-sans report automatique ; aucun appel à NotiFlash n'est effectué.
-
-Restent à intégrer : exclusivité et déverrouillage d'une réservation V6,
-compteur sur sept jours et sanction V7, planning V14, redistribution V15,
-perte après 24 heures V18, affectation de mission V11 et volet réservation de
-V17. Les systèmes externes sont simulés ; la cohérence reste locale avec des
-commandes séquentielles sur une instance de référence par identifiant.
-
-## Nettoyer les fichiers générés
-
-Depuis la racine du projet, cette commande supprime uniquement le dossier
-`target`, y compris les JAR, versions Word de contrôle et sauvegardes qu'il contient :
+Pour redessiner les deux cartes de contextes et le schéma du cœur dans `docs/figures`, lancez ce script Windows avant de régénérer le Word.
 
 ```powershell
-if (Test-Path -LiteralPath .\target) {
-    Remove-Item -LiteralPath .\target -Recurse -Force
-}
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\generer_figures.ps1
 ```
-
-Relancer ensuite `verifier.ps1` pour Java et `scripts/generer_dossier.py` pour
-recréer le dossier Word. Les sources, figures et documents de `Consignes` sont conservés.
-
-## Examiner les changements avec Git
-
-```powershell
-git status --short
-git diff --check
-git diff --stat
-```
-
-Dépôt configuré : [romain-ponton/td-d-part](https://github.com/romain-ponton/td-d-part).
