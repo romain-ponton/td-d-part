@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / 'target/dossier-modelisation'
 IMAGES = ROOT / 'docs/figures'
 SOURCE = ROOT / 'Consignes/Modele_Dossier_de_modelisation.docx'
-FINAL = ROOT / 'Consignes/Modele_Dossier_de_modelisation_PONTON_SUN.docx'
+FINAL = ROOT / 'Consignes/Modele_Dossier_de_modelisation_PONTON_SUN_PORTAILLER.docx'
 DEST = OUT / 'Dossier_VeloCite_Equipe.docx'
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('--appliquer', action='store_true', help='Remplacer le dossier rempli dans Consignes après génération.')
@@ -281,15 +281,15 @@ def picture(name, description):
 
 
 body.append(paragraph('Dossier de modélisation', 'DossierTitle'))
-body.append(paragraph('VéloCité — Romain Ponton, Raphaël et David Sun', 'DossierSubtitle'))
+body.append(paragraph('VéloCité — Romain Ponton, Raphaël Portailler et David Sun', 'DossierSubtitle'))
 body.append(table([
     ['Sujet', 'VéloCité — service de vélos électriques en libre-service de Tours'],
-    ['Équipe', 'Romain Ponton, Raphaël et David Sun'],
+    ['Équipe', 'Romain Ponton, Raphaël Portailler et David Sun'],
     ['Lien du code', 'https://github.com/romain-ponton/td-d-part'],
-    ['Version', '6 novembre 2026 — modèle J1 et propositions J2/J3'],
+    ['Version', '24 novembre 2026 — fin du jour 3 : agrégats, domain service, policy et scénarios'],
 ], [2300, 7338], header=False))
-body.append(paragraph('Dossier établi à partir de Sujet_VeloCite.docx et du code Java du projet. Les exemples pédagogiques et encadrés de consignes du modèle ont été retirés.'))
-body.append(paragraph(f'Version alignée sur le nouveau modèle : {CHECK_COUNT} vérifications réussies, ACL, domain service et policy codés. La conception J2/J3 reste à confronter aux ateliers ; la photo réelle du mur d’Event Storming n’a pas été fournie.'))
+body.append(paragraph('Dossier établi à partir des sujets VéloCité des jours 1, 2 et 3 et du code Java du projet. Les exemples pédagogiques et encadrés de consignes du modèle ont été retirés.'))
+body.append(paragraph(f'{CHECK_COUNT} vérifications réussies, dont SC1 à SC3, l’ACL PaySûr, les deux domain services et les deux policies. Le code est découpé en un package par contexte. Les photos du mur d’Event Storming et du dessin du modèle n’ont pas été fournies : les figures sont des schémas reconstitués.'))
 body.append(paragraph('Les neuf sections', 'DossierSubsection'))
 body.append(table([['N°', 'Section', 'Étape']] + [[str(i), text.split('. ', 1)[1], day]
     for i, (text, day) in enumerate(zip(title_texts, ['J1', 'J1 / J2', 'J2', 'J2', 'J2 / J3', 'J3', 'J3', 'J1 / J2 / J3', 'Tout le module']), 1)],
@@ -302,11 +302,11 @@ for position, match in enumerate(sections):
     number = int(match.group(1))
     content = markdown[match.end():sections[position + 1].start() if position + 1 < len(sections) else len(markdown)]
     body.append(paragraph(title_texts[number - 1], 'DossierSection'))
-    day = {1: 'J1', 2: 'J1 — regroupement par contexte au J2',
-           3: 'J2 — proposition à valider', 4: 'J2 — proposition à valider',
-           5: 'J2/J3 — proposition à valider', 6: 'Code J1 et proposition J3',
-           7: 'Scénarios exécutés dans le code J1', 8: 'V1 conservée et révision après lecture client',
-           9: 'Tout au long du module'}[number]
+    day = {1: 'Rempli au : J1', 2: 'Rempli au : J1, regroupé par contexte au J2',
+           3: 'Rempli au : J2', 4: 'Rempli au : J2',
+           5: 'Rempli au : J2', 6: 'Rempli au : J3',
+           7: 'Rempli au : J3 — scénarios rejoués dans le code', 8: 'Rempli au : J1 (le modèle v1), puis J2 et J3',
+           9: 'Rempli au : tout au long du module'}[number]
     body.append(paragraph(day, 'DossierSmall'))
     for kind, value in blocks(content):
         if kind == 'image':
@@ -344,7 +344,7 @@ for position, match in enumerate(sections):
                 body.append(paragraph('', 'DossierSmall'))
         elif kind == 'table':
             if number == 8 and len(value[0]) == 1:
-                value = [['N°', 'Constat de la révision réelle']] + [[str(i), row[0]] for i, row in enumerate(value[1:], 1)]
+                value = [['N°', 'Constat de la révision après lecture du dossier client']] + [[str(i), row[0]] for i, row in enumerate(value[1:], 1)]
             body.append(table(value))
             body.append(paragraph('', 'DossierSmall'))
         elif kind == 'paragraph':
@@ -371,7 +371,7 @@ header = E.Element(tag('w:hdr'))
 header.append(paragraph('VéloCité — Dossier de modélisation', 'DossierSmall'))
 package['word/header1.xml'] = xml(header)
 footer = E.Element(tag('w:ftr'))
-p = paragraph('Romain Ponton · Raphaël · David Sun     |     Page ', 'DossierSmall', center=True)
+p = paragraph('Romain Ponton · Raphaël Portailler · David Sun     |     Page ', 'DossierSmall', center=True)
 field = child(p, 'w:fldSimple', **{'w:instr': 'PAGE'})
 run(field, '1', size=18)
 footer.append(p)
@@ -381,9 +381,9 @@ core = E.fromstring(package['docProps/core.xml'])
 DC = 'http://purl.org/dc/elements/1.1/'
 CP = 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties'
 for uri, local, value in [(DC, 'title', 'Dossier de modélisation — VéloCité'),
-                           (DC, 'creator', 'Romain Ponton ; Raphaël ; David Sun'),
+                           (DC, 'creator', 'Romain Ponton ; Raphaël Portailler ; David Sun'),
                            (DC, 'subject', 'Modélisation DDD du service VéloCité'),
-                           (CP, 'lastModifiedBy', 'Romain Ponton ; Raphaël ; David Sun')]:
+                           (CP, 'lastModifiedBy', 'Romain Ponton ; Raphaël Portailler ; David Sun')]:
     node = core.find('{' + uri + '}' + local)
     if node is None:
         node = E.SubElement(core, '{' + uri + '}' + local)
@@ -399,13 +399,13 @@ with zipfile.ZipFile(DEST) as archive:
         if name.endswith('.xml') or name.endswith('.rels'):
             E.fromstring(archive.read(name))
 text = '\n'.join(t.text or '' for t in doc.findall('.//w:t', NS))
-assert 'Romain Ponton, Raphaël et David Sun' in text
+assert 'Romain Ponton, Raphaël Portailler et David Sun' in text
 for phrase in ('À vous', 'Exemple : MédiaTech', 'Insérez ici', 'Prénom Nom', 'Ce qui est attendu'):
     assert phrase not in text, phrase
 assert image_index == 6
 (OUT / 'verification_structure.json').write_text(json.dumps({
     'fichier': str(DEST), 'sections': 9, 'images': image_index,
-    'tableaux': len(doc.findall('.//w:tbl', NS)), 'auteurs': ['Romain Ponton', 'Raphaël', 'David Sun'],
+    'tableaux': len(doc.findall('.//w:tbl', NS)), 'auteurs': ['Romain Ponton', 'Raphaël Portailler', 'David Sun'],
     'contenu_caracteres': len(text)}, ensure_ascii=False, indent=2), encoding='utf-8')
 print('Document rempli et valide : 9 sections,', image_index, 'figures,', len(doc.findall('.//w:tbl', NS)), 'tableaux.')
 print(DEST.name)

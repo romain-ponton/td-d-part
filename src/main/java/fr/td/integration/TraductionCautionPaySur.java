@@ -1,7 +1,7 @@
 package fr.td.integration;
 
-import fr.td.domaine.Caution;
-import fr.td.domaine.Montant;
+import fr.td.location.Caution;
+import fr.td.location.Montant;
 import java.util.Objects;
 
 /** ACL : traduit les codes cités dans le dossier client sans appeler PaySûr. */

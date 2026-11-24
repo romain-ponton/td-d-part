@@ -1,10 +1,10 @@
 # VéloCité — Modèle du domaine
 
-Projet de Romain Ponton, Raphaël et David Sun, fondé sur le dossier client VéloCité et
+Projet de Romain Ponton, Raphaël Portailler et David Sun, fondé sur le dossier client VéloCité et
 le nouveau modèle de dossier de modélisation.
 
 **Java 17 minimum, sans dépendance Java externe.** Le programme
-`fr.td.Verifications` exécute les règles et les scénarios : **56 vérifications**.
+`fr.td.Verifications` exécute les règles et les scénarios : **68 vérifications**.
 
 ## Démarrage rapide sous Windows
 
@@ -69,7 +69,7 @@ java '-Dfile.encoding=UTF-8' '-Dstdout.encoding=UTF-8' '-Dstderr.encoding=UTF-8'
 if ($LASTEXITCODE -ne 0) { throw 'Vérifications échouées.' }
 ```
 
-Résultat attendu : `56 / 56 vérifications réussies`.
+Résultat attendu : `68 / 68 vérifications réussies`.
 Les dates sont fixes ; les contrôles ne dépendent pas du jour d'exécution.
 
 Les vérifications sont un programme Java, pas des tests JUnit : `mvn test`
@@ -118,7 +118,7 @@ Ouvrir ce dossier, sélectionner un JDK 17 ou supérieur, puis lancer
 | --- | --- |
 | [Sujet VéloCité](Consignes/Sujet_VeloCite.docx) | Dossier client et règles V1 à V18 |
 | [Nouveau modèle](Consignes/Modele_Dossier_de_modelisation.docx) | Consignes actualisées pour les neuf sections |
-| [Dossier Word rempli](Consignes/Modele_Dossier_de_modelisation_PONTON_SUN.docx) | Dossier de Romain, Raphaël et David, avec la répartition des sections |
+| [Dossier Word rempli](Consignes/Modele_Dossier_de_modelisation_PONTON_SUN_PORTAILLER.docx) | Dossier de Romain, Raphaël et David, avec la répartition des sections |
 | [Dossier Markdown](docs/Dossier_modelisation.md) | Texte éditable, grille, contextes, ACL, domain service, policy et code exact de SC1 à SC3 |
 | [Modèle v1](docs/modele-v1.md) | Instantané historique conservé |
 | [Figures](docs/figures) | Schémas intégrés au Word, dont une reconstitution explicitement signalée du flux d'Event Storming |
@@ -159,29 +159,39 @@ est identifié comme une reconstitution.
 src/main/java/fr/td/
   Verifications.java       Programme de vérification et scénarios SC1–SC3
   Verificateur.java        Outil fourni, conservé intact
-  domaine/                 Agrégats, entités, value objects, événement et policy
-    Usager.java            Quota, caution et impayés
-    Velo.java              Disponibilité physique et contrôle atelier
-    Location.java          Cycle immuable, gratuités et prix
-    Reservation.java       Délai et annulation pour panne, distincte d'une expiration
+  location/                Contexte core : Location (avec la disponibilité des vélos)
+    Usager.java            Agrégat principal : V2, V3, V10, V16, V17
+    Location.java          Entité interne immuable d'Usager
+    Velo.java              Vélo louable : V4, V5, V8, V11, V13, H3, H6
+    Reservation.java       Délai V6 et annulation pour panne H1
     VelosLouablesPour.java Domain service de sélection des vélos
-    DebitRefuse.java       Événement métier
-    BlocageApresDebitRefuse.java
-  integration/             Réponse PaySûr simulée et ACL de traduction
+    AnnulationReservationApresPanne.java  Policy H1
+    LocationCommencee.java, LocationTerminee.java, VeloMisHorsService.java…  Événements
+  facturation/             Contexte Offre et facturation
+    CalculDuPrixDeLaCourse.java  Domain service du prix (Tarifs en vigueur)
+    CourseFacturee.java    Agrégat : débit unique, impayé, régularisation
+    DebitRefuse.java       Événement produit par CourseFacturee
+    BlocageApresDebitRefuse.java  Policy V17 vers l'agrégat Usager
+  exploitation/            Contexte Exploitation : le Vélo vu par l'atelier (2e modèle)
+  integration/             ACL PaySûr : réponse simulée et traduction
 docs/                      Dossier Markdown, modèle initial et figures
 scripts/generer_dossier.py Génération du dossier Word
+scripts/generer_figures.ps1  Redessine context maps et modèle du cœur
 verifier.ps1               Compilation et vérifications sans Maven
 pom.xml                    Configuration Java 17 pour Maven et l'IDE
 ```
 
 Les règles codées couvrent les conditions de départ, la restitution, les
-tarifs et gratuités, les pannes, le contrôle atelier et les impayés. L'ACL
-traduit `AUTHORIZED` et `EXPIRED_CARD` et refuse un code inconnu. La policy
-de SC3 transmet `DebitRefuse` à l'agrégat Usager. Le domain service sélectionne
-les vélos à proposer en croisant droits de l'usager et état physique.
+tarifs et gratuités, les pannes, le contrôle atelier et les impayés. Chaque
+commande acceptée renvoie un événement au passé (record) ; chaque invariant a
+une vérification d'acceptation et une de refus. L'ACL traduit `AUTHORIZED` et
+`EXPIRED_CARD` et refuse un code inconnu. Dans SC3, `CourseFacturee` produit
+`DebitRefuse` et la policy `BlocageApresDebitRefuse` envoie `bloquerPourImpaye()`
+à l'agrégat Usager. Deux domain services : `CalculDuPrixDeLaCourse` (prix) et
+`VelosLouablesPour` (vélos proposés).
 
-H1 est couverte par quatre vérifications : `Reservation` et la policy
-`AnnulationReservationApresPanne` distinguent annulation pour panne et
+H1 est couverte par quatre vérifications : la policy
+`AnnulationReservationApresPanne`, déclenchée par `VeloMisHorsService`, distingue annulation pour panne et
 expiration ordinaire. L'annulation produit un événement pour prévenir l'usager,
 sans report automatique ; aucun appel à NotiFlash n'est effectué.
 
